@@ -120,7 +120,7 @@ jobs:
 
 ### deploy
 
-O reusable aplica `k8s/namespace.yaml`, `serviceaccount.yaml`, sincroniza o **Secret Kubernetes** da app, depois `configmap.yaml` (envsubst `DD_SITE`), `deployment.yaml` (envsubst `IMAGE` / `DD_VERSION`), `service.yaml`, `hpa.yaml`, `httproute.yaml` e `healthcheckpolicy.yaml` quando existirem; faz rollout e smoke.
+O reusable aplica `k8s/namespace.yaml`, `serviceaccount.yaml`, sincroniza o **Secret Kubernetes** da app, depois `configmap.yaml` (envsubst `DD_SITE`), `deployment.yaml` (envsubst `IMAGE` / `DD_VERSION`), `service.yaml`, `hpa.yaml`, `httproute.yaml` e `healthcheckpolicy.yaml` quando existirem; faz rollout e smoke (`smoke_mode`: `https` no runner ou `in-cluster` via pod `curl` no namespace).
 
 Por padrão (`sync_app_secret: true`) o Secret no cluster fica com:
 
@@ -146,12 +146,15 @@ jobs:
     with:
       image_name: autenticacao-service
       deployment_name: autenticacao-service
-      smoke_url: https://vcosta-fiap.online/autenticacao/health
+      smoke_url: http://autenticacao-service.fiap-x.svc.cluster.local/autenticacao/health
+      smoke_mode: in-cluster
       app_config_sm_secret: autenticacao-service-app-config
     secrets:
       DD_API_KEY: ${{ secrets.DD_API_KEY }}
       SERVICE_AUTH_KEY: ${{ secrets.SERVICE_AUTH_KEY }}
 ```
+
+Serviços internos (sem HTTPRoute) usam `smoke_mode: in-cluster`. O path público `/bff` continua com o default `https`.
 
 ### tf-apply / tf-destroy
 
@@ -231,6 +234,7 @@ Concurrency de apply/destroy: declarar no workflow caller, não nestes reusables
 | `image_name` | sim | — |
 | `deployment_name` | só deploy | — |
 | `smoke_url` | só deploy | — |
+| `smoke_mode` | não | `https` (`in-cluster` = pod curl no namespace) |
 | `k8s_namespace` | não | `fiap-x` |
 | `image_tag` | não | `latest` |
 | `app_config_sm_secret` | não | vazio (só org secrets) |
