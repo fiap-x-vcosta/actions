@@ -12,9 +12,14 @@ on:
         type: string
         required: true
       smoke_url:
-        description: URL HTTPS para smoke após o rollout
+        description: URL do smoke após o rollout (HTTPS público ou ClusterIP)
         type: string
         required: true
+      smoke_mode:
+        description: Como o runner alcança a URL — https (curl no runner) ou in-cluster (pod curl no namespace)
+        type: string
+        required: false
+        default: https
       k8s_namespace:
         description: Namespace Kubernetes
         type: string
@@ -199,16 +204,59 @@ jobs:
             --namespace "$K8S_NAMESPACE" \
             --timeout=10m
 
-      - name: Smoke HTTPS
+      - name: Smoke
         env:
           SMOKE_URL: ${{ inputs.smoke_url }}
+          SMOKE_MODE: ${{ inputs.smoke_mode }}
         run: |
           set -euo pipefail
+          case "$SMOKE_MODE" in
+            https|in-cluster) ;;
+            *)
+              echo "smoke_mode inválido: $SMOKE_MODE (use https ou in-cluster)" >&2
+              exit 1
+              ;;
+          esac
+
+          smoke_once() {
+            if [[ "$SMOKE_MODE" == "in-cluster" ]]; then
+              local pod="smoke-${GITHUB_RUN_ID}-$(date +%s)"
+              kubectl delete pod "$pod" --namespace "$K8S_NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+              kubectl run "$pod" \
+                --namespace "$K8S_NAMESPACE" \
+                --image=curlimages/curl:8.12.1 \
+                --restart=Never \
+                --command -- curl -fsS --max-time 10 "$SMOKE_URL" >/dev/null
+              local phase=""
+              for _ in $(seq 1 30); do
+                phase="$(kubectl get pod "$pod" --namespace "$K8S_NAMESPACE" -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+                case "$phase" in
+                  Succeeded)
+                    kubectl delete pod "$pod" --namespace "$K8S_NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+                    return 0
+                    ;;
+                  Failed)
+                    kubectl logs "$pod" --namespace "$K8S_NAMESPACE" >&2 || true
+                    kubectl delete pod "$pod" --namespace "$K8S_NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+                    return 1
+                    ;;
+                esac
+                sleep 2
+              done
+              kubectl describe pod "$pod" --namespace "$K8S_NAMESPACE" >&2 || true
+              kubectl delete pod "$pod" --namespace "$K8S_NAMESPACE" --ignore-not-found >/dev/null 2>&1 || true
+              return 1
+            fi
+
+            curl -fsS --max-time 10 "$SMOKE_URL" >/dev/null
+          }
+
           for _ in $(seq 1 60); do
-            if curl -fsS --max-time 10 "$SMOKE_URL" >/dev/null; then
+            if smoke_once; then
               {
                 echo "## Serviço no ar"
                 echo ""
+                echo "- Smoke mode: \`$SMOKE_MODE\`"
                 echo "- Smoke: \`$SMOKE_URL\`"
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -216,7 +264,7 @@ jobs:
             sleep 15
           done
 
-          echo "Smoke HTTPS falhou após ~15 min: $SMOKE_URL" >&2
+          echo "Smoke falhou após ~15 min ($SMOKE_MODE): $SMOKE_URL" >&2
           kubectl get httproute --namespace "$K8S_NAMESPACE" >&2 || true
           kubectl describe "deployment/${{ inputs.deployment_name }}" --namespace "$K8S_NAMESPACE" >&2 || true
           exit 1
