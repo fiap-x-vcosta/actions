@@ -1,0 +1,11 @@
+---
+description: Pergunta ou discussão não autoriza implementar — só após confirmação explícita
+alwaysApply: true
+---
+
+# Confirmar antes de implementar
+
+- Pergunta, opinião, “faz sentido…?”, brainstorm ou refinamento de desenho **não** autorizam editar código, docs versionados, infra, manifests ou configs.
+- Fluxo obrigatório: **decidir juntos** → o humano autoriza de forma explícita (ex. “pode aplicar”, “pode codar”, “implementa”, “faz o rename”) → só então alterar.
+- Em dúvida se o pedido é discussão ou implementação: **perguntar** e **não** alterar nada.
+- Proibido “já ir aplicando” enquanto a conversa de desenho ainda está aberta.
