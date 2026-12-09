@@ -120,7 +120,7 @@ jobs:
 
 ### deploy
 
-O reusable aplica `k8s/namespace.yaml`, `serviceaccount.yaml`, sincroniza o **Secret Kubernetes** da app, depois `configmap.yaml` (envsubst `DD_SITE`), `deployment.yaml` (envsubst `IMAGE` / `DD_VERSION`), `service.yaml`, `hpa.yaml`, `httproute.yaml` e `healthcheckpolicy.yaml` quando existirem; faz rollout e smoke (`smoke_mode`: `https` no runner ou `in-cluster` via pod `curl` no namespace).
+O reusable aplica `k8s/namespace.yaml`, `serviceaccount.yaml`, sincroniza o **Secret Kubernetes** da app, depois `configmap.yaml` (envsubst `DD_SITE`), `deployment.yaml` (envsubst `IMAGE` / `DD_VERSION`), `service.yaml`, `hpa.yaml`, `httproute.yaml`, `gcpbackendpolicy.yaml` e `healthcheckpolicy.yaml` quando existirem; faz rollout e smoke (`smoke_mode`: `https` no runner ou `in-cluster` via pod `curl` no namespace).
 
 Por padrão (`sync_app_secret: true`) o Secret no cluster fica com:
 
