@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Restrições do projeto (`actions`)
 
-- Escopo: **reusable workflows** de CI/CD (`workflow_call`). Callers nos repos consumidores.
+- Escopo: **reusable workflows** de CI/CD (`workflow_call`). Callers nos repos consumidores. Inclui `publish-gcs` (front estático → GCS/CDN); sem `build-push`/`deploy` k8s para o `web`.
 - `deploy` sincroniza o Secret Kubernetes a partir de: org secrets `DD_API_KEY` + `SERVICE_AUTH_KEY`, e (opcional) um JSON por serviço no Secret Manager. Não versionar valores de secret no Git.
 - Contrato JSON SM (chaves literais ASP.NET): `ConnectionStrings__DefaultConnection`; `Jwt__SigningKeyPem` só em `autenticacao` quando existir.
 - Sem `tf-apply` / `tf-destroy` para o `infra-bootstrap`.
