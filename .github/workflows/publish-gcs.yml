@@ -113,10 +113,10 @@ jobs:
         if: ${{ inputs.invalidate_cdn && inputs.url_map_name != '' }}
         env:
           URL_MAP: ${{ inputs.url_map_name }}
-          PATH: ${{ inputs.cdn_invalidation_path }}
+          CDN_INVALIDATION_PATH: ${{ inputs.cdn_invalidation_path }}
         run: |
           set -euo pipefail
           gcloud compute url-maps invalidate-cdn-cache "$URL_MAP" \
-            --path "$PATH" \
+            --path "$CDN_INVALIDATION_PATH" \
             --global \
             --quiet
