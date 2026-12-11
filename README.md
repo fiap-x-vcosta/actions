@@ -12,7 +12,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 |----------|----------------|-------------|
 | `ci-dotnet` / `ci-terraform` | PR / push | **Sim** |
 | `build-push` | Merge em `main` do serviço | **Sim** |
-| `deploy` / `tf-apply` / `tf-destroy` | `workflow_dispatch` no caller | **Manual** |
+| `deploy` / `tf-apply` / `tf-destroy` / `publish-gcs` | `workflow_dispatch` no caller | **Manual** |
 
 GKE, Cloud SQL e LBs só sobem na janela de demo. Não há apply/deploy em todo merge de propósito — evita custo GCP no trabalho contínuo.
 
@@ -26,6 +26,7 @@ GKE, Cloud SQL e LBs só sobem na janela de demo. Não há apply/deploy em todo 
 | [`deploy.yml`](.github/workflows/deploy.yml) | Deploy no GKE (manifests em `k8s/`, Secret, rollout, smoke HTTPS) |
 | [`tf-apply.yml`](.github/workflows/tf-apply.yml) | `terraform apply` manual (`workflow_dispatch` no caller) |
 | [`tf-destroy.yml`](.github/workflows/tf-destroy.yml) | `terraform destroy` manual (`workflow_dispatch` no caller) |
+| [`publish-gcs.yml`](.github/workflows/publish-gcs.yml) | Build Vite + sync GCS + invalidação Cloud CDN (front [`web`](https://github.com/fiap-x-vcosta/web)) |
 
 Pin padrão do Terraform: **1.16.1**. Working directory padrão: **`terraform`**. Namespace K8s padrão do deploy: **`fiap-x`**.
 
@@ -156,6 +157,31 @@ jobs:
 
 Serviços internos (sem HTTPRoute) usam `smoke_mode: in-cluster`. O path público `/bff` continua com o default `https`.
 
+### publish-gcs
+
+Build Node (`.nvmrc`) → `npm run build` com `VITE_BFF_BASE_URL` → `gsutil rsync` no bucket → metadados de cache (`assets/` longo; `index.html` no-cache) → `gcloud compute url-maps invalidate-cdn-cache` (opcional).
+
+```yaml
+name: publish-gcs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    uses: fiap-x-vcosta/actions/.github/workflows/publish-gcs.yml@main
+    with:
+      bucket_name: fiap-x-web-static
+      vite_bff_base_url: https://api.vcosta-fiap.online/bff
+      url_map_name: fiap-x-web-https
+```
+
+O caller **não** usa `build-push` / `deploy` de imagem. Exige TF do `web` já aplicado (bucket + URL map).
+
 ### tf-apply / tf-destroy
 
 A **concurrency fica no caller** (não no reusable). O mesmo grupo no caller e no reusable deadlocka o job `uses:` — o reusable nunca sobe.
@@ -240,6 +266,18 @@ Concurrency de apply/destroy: declarar no workflow caller, não nestes reusables
 | `app_config_sm_secret` | não | vazio (só org secrets) |
 
 Secrets do `deploy`: `DD_API_KEY`, `SERVICE_AUTH_KEY`.
+
+### `publish-gcs`
+
+| Input | Obrigatório | Default |
+|-------|-------------|---------|
+| `bucket_name` | sim | — |
+| `vite_bff_base_url` | não | `https://api.vcosta-fiap.online/bff` |
+| `dist_directory` | não | `dist` |
+| `node_version_file` | não | `.nvmrc` |
+| `url_map_name` | não | `fiap-x-web-https` |
+| `invalidate_cdn` | não | `true` |
+| `cdn_invalidation_path` | não | `/*` |
 
 ### Contrato JSON (`app_config_sm_secret`)
 

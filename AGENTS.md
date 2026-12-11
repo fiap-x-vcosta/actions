@@ -19,6 +19,7 @@ Reusable workflows de CI/CD da org [`fiap-x-vcosta`](https://github.com/fiap-x-v
 | `ci-terraform` | fmt / validate / plan opcional em PR |
 | `build-push` | Imagem no Artifact Registry |
 | `deploy` | Org secrets + JSON SM → Secret k8s; manifests `k8s/`; rollout; smoke |
+| `publish-gcs` | Build Vite → sync GCS → invalidação CDN (front `web`) |
 | `tf-apply` / `tf-destroy` | Apply/destroy manuais via caller `workflow_dispatch` |
 
 ## Regras canônicas (resumo)
