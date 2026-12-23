@@ -52,6 +52,7 @@ env:
 jobs:
   lint:
     name: Lint
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       # nuget.config consumers expand %NUGET_AUTH_TOKEN% on restore/build/test
@@ -165,6 +166,7 @@ jobs:
 
   unit-tests:
     name: Unit tests
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       NUGET_AUTH_TOKEN: ${{ github.token }}
@@ -254,6 +256,7 @@ jobs:
 
   integration-tests:
     name: Integration tests
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
       NUGET_AUTH_TOKEN: ${{ github.token }}
