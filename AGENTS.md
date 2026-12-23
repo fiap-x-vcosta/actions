@@ -15,7 +15,7 @@ Reusable workflows de CI/CD da org [`fiap-x-vcosta`](https://github.com/fiap-x-v
 
 | Peça | Papel |
 |------|--------|
-| `ci-dotnet` | Lint, unit (gate 80%), integração, SonarCloud |
+| `ci-dotnet` | No PR: lint, unit (gate 80%), integração, SonarCloud. Fora de PR: só SonarCloud |
 | `ci-terraform` | fmt / validate / plan opcional em PR |
 | `build-push` | Imagem no Artifact Registry |
 | `deploy` | Org secrets + JSON SM → Secret k8s; manifests `k8s/`; rollout; smoke |

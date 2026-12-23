@@ -10,7 +10,7 @@ Canon de produto: [`docs`](https://github.com/fiap-x-vcosta/docs).
 
 | Workflow | Gatilho típico | Automático? |
 |----------|----------------|-------------|
-| `ci-dotnet` / `ci-terraform` | PR / push | **Sim** |
+| `ci-dotnet` / `ci-terraform` | PR; Sonar do `ci-dotnet` também no `push` da `main` se o caller disparar | **Sim** |
 | `build-push` | Merge em `main` do serviço | **Sim** |
 | `deploy` / `tf-apply` / `tf-destroy` / `publish-gcs` | `workflow_dispatch` no caller | **Manual** |
 
@@ -20,7 +20,7 @@ GKE, Cloud SQL e LBs só sobem na janela de demo. Não há apply/deploy em todo 
 
 | Arquivo | Uso |
 |---------|-----|
-| [`ci-dotnet.yml`](.github/workflows/ci-dotnet.yml) | Lint (InspectCode), unitários (gate 80% line/branch), integração, SonarCloud |
+| [`ci-dotnet.yml`](.github/workflows/ci-dotnet.yml) | No PR: lint (InspectCode), unitários (gate 80% line/branch), integração e SonarCloud. Fora de PR: só SonarCloud |
 | [`ci-terraform.yml`](.github/workflows/ci-terraform.yml) | `fmt` / `validate`; `plan` opcional em PR |
 | [`build-push.yml`](.github/workflows/build-push.yml) | Build e push da imagem no Artifact Registry |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Deploy no GKE (manifests em `k8s/`, Secret, rollout, smoke HTTPS) |
@@ -38,7 +38,6 @@ Pin padrão do Terraform: **1.16.1**. Working directory padrão: **`terraform`**
 name: CI
 
 on:
-  push:
   pull_request:
 
 jobs:
@@ -53,6 +52,17 @@ jobs:
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
+
+Lint, unitários e integração rodam só em `pull_request`. Para atualizar o SonarCloud da `main` após o merge, o caller acrescenta:
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+```
+
+Nesse `push`, o reusable executa apenas o job SonarCloud (build + unitários com cobertura + scanner).
 
 Com `enable_github_packages: true`, o caller precisa de `packages: read` no job. O reusable exporta `NUGET_AUTH_TOKEN=${{ github.token }}` nos jobs .NET para o `%NUGET_AUTH_TOKEN%` do `nuget.config` do serviço.
 
@@ -240,7 +250,7 @@ jobs:
 | `global_json_file` | `global.json` | não |
 | `enable_github_packages` | `false` | não |
 
-Secret: `SONAR_TOKEN`.
+Secret: `SONAR_TOKEN`. Lint, unitários e integração só em `pull_request`; SonarCloud em qualquer evento do caller.
 
 ### `ci-terraform` / `tf-apply` / `tf-destroy`
 
