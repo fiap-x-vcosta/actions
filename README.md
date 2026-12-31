@@ -22,7 +22,7 @@ GKE, Cloud SQL e LBs só sobem na janela de demo. Não há apply/deploy em todo 
 |---------|-----|
 | [`ci-dotnet.yml`](.github/workflows/ci-dotnet.yml) | No PR: lint (InspectCode), unitários (gate 80% line/branch), integração e SonarCloud. Fora de PR: só SonarCloud |
 | [`ci-terraform.yml`](.github/workflows/ci-terraform.yml) | `fmt` / `validate`; `plan` opcional em PR |
-| [`build-push.yml`](.github/workflows/build-push.yml) | Build e push da imagem no Artifact Registry |
+| [`build-push.yml`](.github/workflows/build-push.yml) | Build e push da imagem no Artifact Registry, com cópia no GHCR |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Deploy no GKE (manifests em `k8s/`, Secret, rollout, smoke HTTPS) |
 | [`tf-apply.yml`](.github/workflows/tf-apply.yml) | `terraform apply` manual (`workflow_dispatch` no caller) |
 | [`tf-destroy.yml`](.github/workflows/tf-destroy.yml) | `terraform destroy` manual (`workflow_dispatch` no caller) |
@@ -98,7 +98,7 @@ jobs:
 
 ### build-push
 
-O reusable faz `docker build` com BuildKit e monta o secret `nuget_token` a partir de `GITHUB_TOKEN` (`packages: read`), para o restore do pacote `building-blocks` no GitHub Packages. O `Dockerfile` do serviço precisa seguir este contrato:
+O reusable faz `docker build` com BuildKit e monta o secret `nuget_token` a partir de `GITHUB_TOKEN`, para o restore do pacote `building-blocks` no GitHub Packages. O `Dockerfile` do serviço precisa seguir este contrato:
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -120,7 +120,7 @@ on:
 permissions:
   contents: read
   id-token: write
-  packages: read
+  packages: write
 
 jobs:
   build-push:
@@ -128,6 +128,13 @@ jobs:
     with:
       image_name: autenticacao-service
 ```
+
+A imagem é publicada em dois registries, com as tags `<sha curto>` e `latest`:
+
+- **Artifact Registry**: usado pelo `deploy` no GKE.
+- **GHCR** (`ghcr.io/fiap-x-vcosta/<image_name>`, pacote público): usado pelo CI e pelo compose do [`e2e`](https://github.com/fiap-x-vcosta/e2e), sem custo de egress na GCP.
+
+O caller precisa de `packages: write`; com `packages: read` o workflow não inicia. Falha no GHCR não derruba o job: gera um aviso, e o `e2e` segue com a versão anterior até o workflow ser reexecutado. O pacote nasce privado no primeiro push; torne-o público em **Package settings → Change visibility**.
 
 ### deploy
 

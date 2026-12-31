@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       image_name:
-        description: Nome da imagem no Artifact Registry (sem registry/tag)
+        description: Nome da imagem no Artifact Registry e no GHCR (sem registry/tag)
         type: string
         required: true
       dockerfile:
@@ -25,11 +25,11 @@ concurrency:
 permissions:
   contents: read
   id-token: write
-  packages: read
+  packages: write
 
 jobs:
   build-push:
-    name: Build e push no Artifact Registry
+    name: Build e push no Artifact Registry e GHCR
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -79,3 +79,38 @@ jobs:
             "${{ inputs.context }}"
           docker push "$IMAGE:$tag"
           docker push "$IMAGE:latest"
+
+      - name: Cópia no GHCR
+        id: ghcr
+        continue-on-error: true
+        env:
+          IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPOSITORY }}/${{ inputs.image_name }}
+          GHCR_IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_SHA::7}"
+          echo "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for t in "$tag" latest; do
+            docker tag "$IMAGE:$tag" "$GHCR_IMAGE:$t"
+            docker push "$GHCR_IMAGE:$t"
+          done
+
+      - name: Resumo
+        env:
+          IMAGE_NAME: ${{ inputs.image_name }}
+          GHCR_OUTCOME: ${{ steps.ghcr.outcome }}
+        run: |
+          {
+            echo "## Imagem \`$IMAGE_NAME:${GITHUB_SHA::7}\`"
+            echo
+            echo "- Artifact Registry: publicada"
+            if [[ "$GHCR_OUTCOME" == "success" ]]; then
+              echo "- GHCR: publicada"
+            else
+              echo "- GHCR: **falhou** — o CI do e2e e o compose local continuam na versão anterior; reexecute este workflow"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GHCR_OUTCOME" != "success" ]]; then
+            echo "::warning title=GHCR desatualizado::A imagem $IMAGE_NAME não foi publicada no GHCR. Reexecute este workflow."
+          fi
